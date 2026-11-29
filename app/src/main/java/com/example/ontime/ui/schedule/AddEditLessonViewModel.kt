@@ -35,10 +35,10 @@ class AddEditLessonViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         }
     }
 
-    fun onNameChange(value: String) = _uiState.update { it.copy(name = value, nameError = false) }
+    fun onNameChange(value: String) = _uiState.update { it.copy(name = value.uppercase(), nameError = false) }
     fun onTypeChange(value: LessonType) = _uiState.update { it.copy(type = value) }
     fun onGroupChange(value: String) = _uiState.update { it.copy(group = value) }
-    fun onRoomChange(value: String) = _uiState.update { it.copy(room = value) }
+    fun onRoomChange(value: String) = _uiState.update { it.copy(room = value.uppercase()) }
     fun onDayChange(value: Int) = _uiState.update { it.copy(dayOfWeek = value) }
     fun onNoteChange(value: String) = _uiState.update { it.copy(note = value) }
     fun onStartTimeChange(value: String) = _uiState.update { it.copy(startTime = value, timeError = false) }

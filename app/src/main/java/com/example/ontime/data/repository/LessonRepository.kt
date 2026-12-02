@@ -44,4 +44,8 @@ object LessonRepository {
         val lesson = getLessonById(id) ?: return
         scope.launch { dao.delete(lesson.toEntity()) }
     }
+
+    fun deleteAllLessons() {
+        scope.launch { dao.deleteAll() }
+    }
 }

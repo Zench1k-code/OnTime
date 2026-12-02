@@ -84,13 +84,13 @@
 ### Requirement 10 - Advanced Android features
 
 **Zarip - Option C: File import / export**
-- [ ] ML Kit Text Recognition dependency
-- [ ] `ScheduleParser`: turns the words of a timetable screenshot into lessons (days by columns, time by rows, type from the group letter N / P / L, hours in a row merged into one lesson)
-- [ ] `TextScanner`: reads the words of a picture with ML Kit (on the device, no internet)
-- [ ] `ScheduleFileRepository`: export and import of the schedule as a JSON file (Gson, Storage Access Framework)
-- [ ] `ScheduleImportViewModel` with states Idle / Working / Preview / Message / Error
-- [ ] `ScheduleImportScreen`: Scan a screenshot, Import JSON, Export JSON, preview of found lessons before they are added
-- [ ] Route and an entry in Settings
+- [x] ML Kit Text Recognition dependency
+- [x] `ScheduleParser`: turns the words of a timetable screenshot into lessons (days by columns, time by rows, type from the group letter N / P / L, hours in a row merged into one lesson)
+- [x] `TextScanner`: reads the words of a picture or a PDF page (`PdfRenderer`) with ML Kit (on the device, no internet)
+- [x] `ScheduleFileRepository`: export and import of the schedule as a JSON file (Gson, Storage Access Framework)
+- [x] `ScheduleImportViewModel` with states Idle / Working / Preview / Message / Error
+- [x] `ScheduleImportScreen`: Scan a screenshot or a PDF, Import JSON, Export JSON, Delete all lessons, preview of found lessons before they are added
+- [x] Route and an entry in Settings
 
 **Bekzat - Option A: WorkManager**
 - [ ] WorkManager dependency (`androidx.work:work-runtime-ktx`)

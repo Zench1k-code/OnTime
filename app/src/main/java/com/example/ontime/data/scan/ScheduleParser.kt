@@ -36,7 +36,7 @@ object ScheduleParser {
 
     fun parse(words: List<OcrWord>): List<Lesson> {
         val columns = findDayColumns(words) ?: return emptyList()
-        val rows = findTimeRows(words, columns.firstCenter) ?: return emptyList()
+        val rows = findTimeRows(words, columns.firstCenter, columns.headerY) ?: return emptyList()
 
         val codes = findCodes(words)
         val found = codes.mapNotNull { code ->
@@ -56,12 +56,16 @@ object ScheduleParser {
                 endTime = formatTime(rows.endFor(start))
             )
         }
-        return mergeConsecutive(found)
+        return mergeConsecutive(fixRoomIcons(found))
     }
 
     // ---------- Days (columns) ----------
 
-    private class Columns(private val centers: Map<Int, Float>, private val width: Float) {
+    private class Columns(
+        private val centers: Map<Int, Float>,
+        private val width: Float,
+        val headerY: Float
+    ) {
         val firstCenter: Float get() = centers.values.min()
         fun dayAt(x: Float): Int? {
             val (day, center) = centers.minBy { abs(it.value - x) }
@@ -83,7 +87,7 @@ object ScheduleParser {
         val (a, b) = fitLine(known.map { it.key.toFloat() to it.value })
         val lastDay = if (known.containsKey(7)) 7 else 6
         val centers = (1..lastDay).associateWith { known[it] ?: (a + b * it) }
-        return Columns(centers, b)
+        return Columns(centers, b, headerTop)
     }
 
     // ---------- Hours (rows) ----------
@@ -107,10 +111,11 @@ object ScheduleParser {
         fun endFor(start: Int): Int = ends[start] ?: (start + LESSON_MINUTES)
     }
 
-    private fun findTimeRows(words: List<OcrWord>, firstDayCenter: Float): Rows? {
-        // Times in the left column: "08:30" (start) with "09:20" (end) below it
+    private fun findTimeRows(words: List<OcrWord>, firstDayCenter: Float, headerY: Float): Rows? {
+        // Times in the left column under the days row: "08:30" (start) with "09:20" (end) below it.
+        // A time above the table (for example the print date "16:38" in a PDF) is skipped.
         val times = words
-            .filter { it.centerX < firstDayCenter }
+            .filter { it.centerX < firstDayCenter && it.centerY > headerY }
             .mapNotNull { word -> toMinutes(word.text)?.let { it to word } }
             .sortedBy { it.second.centerY }
         if (times.isEmpty()) return null
@@ -139,7 +144,6 @@ object ScheduleParser {
 
     // ---------- Lesson details ----------
 
-    /** "CSS" + "312" on the same line become one word "CSS 312". */
     /** "CSS" + "312" on the same line become one word "CSS 312". */
     private fun findCodes(words: List<OcrWord>): List<OcrWord> {
         val codes = mutableListOf<OcrWord>()
@@ -201,12 +205,31 @@ object ScheduleParser {
             .sortedBy { it.left }
             .joinToString(" ") { it.text }
         val text = line.substringAfterLast(':').uppercase()
+        // "I 309": the letter I is often read as the digit 1 ("1309" or "1 309")
+        Regex("^\\s*[1|] ?(\\d{3})$").find(text)?.let { return "I ${it.groupValues[1]}" }
         val match = roomRegex.find(text) ?: return ""
-        val letters = match.groupValues[1]
-        val digits = match.groupValues[2]
-        // Keep the space only when the screenshot had it: "VR 22" but "G304"
-        return if (text.contains("$letters $digits")) "$letters $digits" else "$letters$digits"
+        // Always with a space, the same for every room: "VR 22", "D 218", "F 108"
+        return "${match.groupValues[1]} ${match.groupValues[2]}"
     }
+
+    /**
+     * The house icon before the room is sometimes read as the letter "A": "AVR 23" instead of "VR 23".
+     * If other lessons have a room "VR ...", the extra first letter is removed.
+     */
+    private fun fixRoomIcons(lessons: List<Lesson>): List<Lesson> {
+        val knownLetters = lessons.map { roomLetters(it.room) }.filter { it.isNotEmpty() }.toSet()
+        return lessons.map { lesson ->
+            val letters = roomLetters(lesson.room)
+            if (letters.length >= 2 && letters.drop(1) in knownLetters) {
+                lesson.copy(room = lesson.room.drop(1))
+            } else {
+                lesson
+            }
+        }
+    }
+
+    /** "VR 23" -> "VR", "G304" -> "G". */
+    private fun roomLetters(room: String): String = room.takeWhile { it.isLetter() }
 
     private fun typeOf(group: String): LessonType = when (group.substringAfter('-', "")) {
         "N" -> LessonType.LECTURE
@@ -216,7 +239,6 @@ object ScheduleParser {
     }
 
     /** Two hours in a row of the same lesson become one lesson: 12:30-13:20 + 13:30-14:20 = 12:30-14:20. */
-    /** Two hours in a row of the same lesson become one lesson: 12:30-13:20 + 13:30-14:20 = 12:30-14:20. */
     private fun mergeConsecutive(lessons: List<Lesson>): List<Lesson> {
         val result = mutableListOf<Lesson>()
         lessons.sortedWith(compareBy({ it.dayOfWeek }, { it.startTime })).forEach { lesson ->
@@ -225,14 +247,15 @@ object ScheduleParser {
                     last.dayOfWeek == lesson.dayOfWeek &&
                     last.name == lesson.name &&
                     sameOrEmpty(last.group, lesson.group) &&
-                    sameOrEmpty(last.room, lesson.room) &&
+                    sameRoom(last.room, lesson.room) &&
                     toMinutes(lesson.startTime)!! - toMinutes(last.endTime)!! in 0..15
             if (isSameLesson) {
                 result[result.lastIndex] = last.copy(
                     endTime = lesson.endTime,
                     type = if (last.type == LessonType.OTHER) lesson.type else last.type,
                     group = last.group.ifEmpty { lesson.group },
-                    room = last.room.ifEmpty { lesson.room }
+                    room = listOf(last.room, lesson.room).filter { it.isNotEmpty() }
+                        .minByOrNull { it.length }.orEmpty()
                 )
             } else {
                 result += lesson
@@ -243,9 +266,16 @@ object ScheduleParser {
 
     // ---------- Helpers ----------
 
-
     /** The same value, or one of them is empty because it was not recognized. */
     private fun sameOrEmpty(a: String, b: String): Boolean = a == b || a.isEmpty() || b.isEmpty()
+
+    /** "VR 15", "VR15" and "EVR 15" (the room icon read as a letter) are the same room. */
+    private fun sameRoom(a: String, b: String): Boolean {
+        val x = a.replace(" ", "")
+        val y = b.replace(" ", "")
+        return x.isEmpty() || y.isEmpty() || x.endsWith(y) || y.endsWith(x)
+    }
+
     private fun toMinutes(text: String): Int? {
         val match = timeRegex.matchEntire(text) ?: return null
         val hours = match.groupValues[1].toInt()

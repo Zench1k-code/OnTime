@@ -6,7 +6,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ontime.data.file.ScheduleFileRepository
 import com.example.ontime.data.model.Lesson
+import com.example.ontime.data.repository.AlarmRepository
+import com.example.ontime.data.repository.AssignmentRepository
 import com.example.ontime.data.repository.LessonRepository
+import com.example.ontime.data.scan.OcrWord
 import com.example.ontime.data.scan.ScheduleParser
 import com.example.ontime.data.scan.TextScanner
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,24 +32,31 @@ class ScheduleImportViewModel(application: Application) : AndroidViewModel(appli
 
     private val context get() = getApplication<Application>()
 
-    // ---------- Screenshot ----------
+    // ---------- Screenshot and PDF ----------
 
     fun scanScreenshot(uri: Uri) {
-        _uiState.value = ScheduleImportUiState.Working("Reading the screenshot...")
+        scan(source = "screenshot") { TextScanner.readWords(context, uri) }
+    }
+
+    fun scanPdf(uri: Uri) {
+        scan(source = "PDF") { TextScanner.readWordsFromPdf(context, uri) }
+    }
+
+    private fun scan(source: String, readWords: suspend () -> List<OcrWord>) {
+        _uiState.value = ScheduleImportUiState.Working("Reading the $source...")
         viewModelScope.launch {
             _uiState.value = try {
-                val words = TextScanner.readWords(context, uri)
-                val lessons = ScheduleParser.parse(words)
+                val lessons = ScheduleParser.parse(readWords())
                 if (lessons.isEmpty()) {
                     ScheduleImportUiState.Error(
-                        "No lessons were found. Take a screenshot of the whole timetable " +
+                        "No lessons were found. The $source must show the whole timetable " +
                                 "with the days (Mo, Tu ...) and the time column."
                     )
                 } else {
-                    ScheduleImportUiState.Preview(lessons, source = "screenshot")
+                    ScheduleImportUiState.Preview(lessons, source = source)
                 }
             } catch (e: Exception) {
-                ScheduleImportUiState.Error("Could not read the picture.")
+                ScheduleImportUiState.Error("Could not read the $source.")
             }
         }
     }
@@ -86,7 +96,7 @@ class ScheduleImportViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    // ---------- Preview ----------
+    // ---------- Preview and delete ----------
 
     fun removeFromPreview(lesson: Lesson) {
         val state = _uiState.value as? ScheduleImportUiState.Preview ?: return
@@ -107,6 +117,17 @@ class ScheduleImportViewModel(application: Application) : AndroidViewModel(appli
             if (skipped > 0) append(" ${lessonsText(skipped)} were already in the schedule.")
         }
         _uiState.value = ScheduleImportUiState.Message(text)
+    }
+
+    fun deleteAllLessons() {
+        val lessons = LessonRepository.lessons.value
+        // Assignments and alarms of a lesson are deleted with it, the same as on the lesson screen
+        lessons.forEach { lesson ->
+            AssignmentRepository.deleteAssignmentsOfLesson(lesson.id)
+            AlarmRepository.deleteAlarm(lesson.id)
+        }
+        LessonRepository.deleteAllLessons()
+        _uiState.value = ScheduleImportUiState.Message("Deleted ${lessonsText(lessons.size)}.")
     }
 
     fun dismiss() {

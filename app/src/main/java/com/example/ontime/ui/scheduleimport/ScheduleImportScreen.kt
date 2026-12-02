@@ -21,7 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -30,9 +32,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -50,12 +56,18 @@ fun ScheduleImportScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val hasLessons by viewModel.hasLessons.collectAsState()
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     // System windows: photo picker, "open file" and "save as"
     val pickScreenshot = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) viewModel.scanScreenshot(uri)
+    }
+    val openPdf = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.scanPdf(uri)
     }
     val openJson = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -66,6 +78,27 @@ fun ScheduleImportScreen(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) viewModel.exportJson(uri)
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete all lessons?") },
+            text = { Text("All lessons, their assignments and alarms will be deleted. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    viewModel.deleteAllLessons()
+                }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -99,10 +132,12 @@ fun ScheduleImportScreen(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 },
+                onPdfClick = { openPdf.launch(arrayOf("application/pdf")) },
                 onImportClick = {
                     openJson.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
                 },
                 onExportClick = { saveJson.launch("ontime_schedule.json") },
+                onDeleteAllClick = { showDeleteDialog = true },
                 modifier = contentModifier
             )
         }
@@ -116,8 +151,10 @@ private fun ActionsContent(
     state: ScheduleImportUiState,
     hasLessons: Boolean,
     onScanClick: () -> Unit,
+    onPdfClick: () -> Unit,
     onImportClick: () -> Unit,
     onExportClick: () -> Unit,
+    onDeleteAllClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isWorking = state is ScheduleImportUiState.Working
@@ -137,6 +174,14 @@ private fun ActionsContent(
             onClick = onScanClick
         )
         ActionCard(
+            title = "Scan a PDF",
+            description = "Save the timetable page as PDF (Print → Save as PDF) and choose the file. " +
+                    "The text in a PDF is sharp, so it is read better than a screenshot.",
+            buttonText = "Choose a PDF",
+            enabled = !isWorking,
+            onClick = onPdfClick
+        )
+        ActionCard(
             title = "Import from a file",
             description = "Add lessons from an OnTime JSON file, for example one a classmate sent you.",
             buttonText = "Choose a JSON file",
@@ -149,6 +194,14 @@ private fun ActionsContent(
             buttonText = "Save as JSON",
             enabled = !isWorking && hasLessons,
             onClick = onExportClick
+        )
+        ActionCard(
+            title = "Delete all lessons",
+            description = "Clear the schedule, for example before you scan a new term.",
+            buttonText = "Delete all",
+            enabled = !isWorking && hasLessons,
+            onClick = onDeleteAllClick,
+            isDestructive = true
         )
 
         when (state) {
@@ -176,7 +229,8 @@ private fun ActionCard(
     description: String,
     buttonText: String,
     enabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    isDestructive: Boolean = false
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -188,7 +242,18 @@ private fun ActionCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(12.dp))
-            Button(onClick = onClick, enabled = enabled) {
+            Button(
+                onClick = onClick,
+                enabled = enabled,
+                colors = if (isDestructive) {
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                } else {
+                    ButtonDefaults.buttonColors()
+                }
+            ) {
                 Text(buttonText)
             }
         }

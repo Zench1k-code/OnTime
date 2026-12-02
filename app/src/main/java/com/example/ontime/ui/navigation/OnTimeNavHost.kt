@@ -16,6 +16,7 @@ import com.example.ontime.ui.schedule.ScheduleScreen
 import com.example.ontime.ui.settings.SettingsScreen
 import com.example.ontime.ui.tasks.AddEditAssignmentScreen
 import com.example.ontime.ui.tasks.TasksScreen
+import com.example.ontime.ui.scheduleimport.ScheduleImportScreen
 
 @Composable
 fun OnTimeNavHost(
@@ -52,6 +53,13 @@ fun OnTimeNavHost(
 
         composable(Screen.Settings.route) {
             SettingsScreen(
+                onBackClick = { navController.navigateUp() },
+                onImportClick = { navController.navigate(Screen.ScheduleImport.route) }
+            )
+        }
+
+        composable(Screen.ScheduleImport.route) {
+            ScheduleImportScreen(
                 onBackClick = { navController.navigateUp() }
             )
         }

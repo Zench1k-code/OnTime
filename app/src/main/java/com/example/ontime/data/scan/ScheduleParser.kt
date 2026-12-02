@@ -25,12 +25,12 @@ data class OcrWord(
 object ScheduleParser {
 
     private val dayNames = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")
-    private val timeRegex = Regex("^(\\d{1,2})[:.](\\d{2})$")
+    private val timeRegex = Regex("^(\\d{1,2})[:.-](\\d{2})$")
     private val subjectRegex = Regex("^[A-Z]{2,4}$")
     private val numberRegex = Regex("^\\d{3}[A-Z]?$")
     private val joinedCodeRegex = Regex("^([A-Z]{2,4})(\\d{3})$")
     private val groupRegex = Regex("\\[?(\\d{1,2})[-.](\\w)]?")
-    private val roomRegex = Regex("([A-Z]{1,3}) ?(\\d{2,3})")
+    private val roomRegex = Regex("([A-Z]{1,3}) ?(\\d{1,3})")
 
     private const val LESSON_MINUTES = 50
 
@@ -140,13 +140,15 @@ object ScheduleParser {
     // ---------- Lesson details ----------
 
     /** "CSS" + "312" on the same line become one word "CSS 312". */
+    /** "CSS" + "312" on the same line become one word "CSS 312". */
     private fun findCodes(words: List<OcrWord>): List<OcrWord> {
         val codes = mutableListOf<OcrWord>()
         for (word in words) {
             joinedCodeRegex.matchEntire(word.text)?.let { match ->
                 codes += word.copy(text = "${match.groupValues[1]} ${match.groupValues[2]}")
             }
-            if (!subjectRegex.matches(word.text)) continue
+            val subject = fixSubject(word.text)
+            if (!subjectRegex.matches(subject)) continue
             val number = words
                 .filter { numberRegex.matches(it.text) && it.left > word.left }
                 .filter { abs(it.centerY - word.centerY) < word.height / 2f }
@@ -154,7 +156,7 @@ object ScheduleParser {
                 .minByOrNull { it.left }
                 ?: continue
             codes += OcrWord(
-                text = "${word.text} ${number.text}",
+                text = "$subject ${number.text}",
                 left = word.left,
                 top = minOf(word.top, number.top),
                 right = number.right,
@@ -163,6 +165,10 @@ object ScheduleParser {
         }
         return codes
     }
+
+    /** ML Kit sometimes reads "CSS" as "cSs", "css" or "c$S". */
+    private fun fixSubject(text: String): String =
+        text.uppercase().replace('$', 'S').replace('5', 'S')
 
     /** A room like "VR 130" looks like a code, but it is right under another code. */
     private fun isRoomLine(code: OcrWord, codes: List<OcrWord>, rowHeight: Float): Boolean =
@@ -210,6 +216,7 @@ object ScheduleParser {
     }
 
     /** Two hours in a row of the same lesson become one lesson: 12:30-13:20 + 13:30-14:20 = 12:30-14:20. */
+    /** Two hours in a row of the same lesson become one lesson: 12:30-13:20 + 13:30-14:20 = 12:30-14:20. */
     private fun mergeConsecutive(lessons: List<Lesson>): List<Lesson> {
         val result = mutableListOf<Lesson>()
         lessons.sortedWith(compareBy({ it.dayOfWeek }, { it.startTime })).forEach { lesson ->
@@ -217,11 +224,16 @@ object ScheduleParser {
             val isSameLesson = last != null &&
                     last.dayOfWeek == lesson.dayOfWeek &&
                     last.name == lesson.name &&
-                    last.group == lesson.group &&
-                    last.room == lesson.room &&
+                    sameOrEmpty(last.group, lesson.group) &&
+                    sameOrEmpty(last.room, lesson.room) &&
                     toMinutes(lesson.startTime)!! - toMinutes(last.endTime)!! in 0..15
             if (isSameLesson) {
-                result[result.lastIndex] = last.copy(endTime = lesson.endTime)
+                result[result.lastIndex] = last.copy(
+                    endTime = lesson.endTime,
+                    type = if (last.type == LessonType.OTHER) lesson.type else last.type,
+                    group = last.group.ifEmpty { lesson.group },
+                    room = last.room.ifEmpty { lesson.room }
+                )
             } else {
                 result += lesson
             }
@@ -231,6 +243,9 @@ object ScheduleParser {
 
     // ---------- Helpers ----------
 
+
+    /** The same value, or one of them is empty because it was not recognized. */
+    private fun sameOrEmpty(a: String, b: String): Boolean = a == b || a.isEmpty() || b.isEmpty()
     private fun toMinutes(text: String): Int? {
         val match = timeRegex.matchEntire(text) ?: return null
         val hours = match.groupValues[1].toInt()

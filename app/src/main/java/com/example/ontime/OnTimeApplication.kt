@@ -1,6 +1,7 @@
 package com.example.ontime
 
 import android.app.Application
+import com.example.ontime.alarm.AlarmNotifications
 import com.example.ontime.data.local.AppDatabase
 import com.example.ontime.data.repository.AlarmRepository
 import com.example.ontime.data.repository.AssignmentRepository
@@ -16,5 +17,6 @@ class OnTimeApplication : Application() {
         AssignmentRepository.init(database.assignmentDao())
         AlarmRepository.init(database.alarmDao())
         SettingsRepository.init(this)
+        AlarmNotifications.createChannel(this)
     }
 }

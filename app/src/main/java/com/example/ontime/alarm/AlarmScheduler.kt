@@ -11,17 +11,14 @@ import com.example.ontime.util.minutesUntilRing
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
-private const val WEEK_MILLIS = 7 * 24 * 60 * 60 * 1000L
-
 /**
  * Milliseconds until the alarm rings. [minutesUntil] comes from minutesUntilRing(),
  * which ignores seconds, so the seconds already passed in this minute are taken away.
- * If the ring minute has already started, the alarm rings next week.
+ * If the ring minute has already started (for example the app was opened right then),
+ * the alarm rings right away instead of being moved to next week.
  */
-fun delayMillis(minutesUntil: Int, secondsIntoMinute: Int): Long {
-    val millis = minutesUntil * 60_000L - secondsIntoMinute * 1000L
-    return if (millis < 0) millis + WEEK_MILLIS else millis
-}
+fun delayMillis(minutesUntil: Int, secondsIntoMinute: Int): Long =
+    maxOf(0L, minutesUntil * 60_000L - secondsIntoMinute * 1000L)
 
 // One unique work per lesson. It repeats every week because the schedule repeats every week.
 object AlarmScheduler {

@@ -62,4 +62,13 @@ object AlarmScheduler {
     fun cancel(lessonId: Int) {
         workManager.cancelUniqueWork(workName(lessonId))
     }
+
+    // Called when the app starts and every time lessons or alarms change
+    // (alarm saved or turned on/off, lesson added, edited or deleted, schedule imported).
+    fun syncAll(lessons: List<Lesson>, alarms: Map<Int, LessonAlarm>) {
+        lessons.forEach { lesson ->
+            val alarm = alarms[lesson.id] ?: LessonAlarm(lesson.id)
+            if (alarm.isEnabled) schedule(lesson, alarm) else cancel(lesson.id)
+        }
+    }
 }

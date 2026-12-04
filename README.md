@@ -1,117 +1,114 @@
 ﻿# OnTime
 
-**Everything on time.** An app for students and teachers: lesson schedule, assignments and alarms in one place.
+**Everything on time.** OnTime is an Android app for students and teachers that keeps the lesson schedule, assignments and lesson alarms in one place.
 
-## Who it is for
-- **Students** - check the schedule, mark homework as done and never be late for class.
-- **Teachers** - manage their teaching schedule, plan assignments for classes and track deadlines.
+- **Students** check their timetable, keep track of homework deadlines and get a reminder before every class.
+- **Teachers** manage their teaching schedule, plan assignments for their classes and follow the deadlines.
+
+All data is stored on the device, so the app works without an internet connection. Only the holidays screen needs the internet.
 
 ## Team
-- Zarip Kanat - schedule, navigation, Room database setup, DataStore settings
-- Bekzat Nurtaiuly - tasks, alarms, Room for tasks and alarms, REST API (Retrofit)
 
-## Main features
-- Weekly lesson schedule by day
-- Lesson details with related assignments
-- Assignment list with a "done" checkbox
-- Adding new assignments with a deadline
-- An alarm for every lesson that can be turned on and off
+| Member | Contribution |
+|---|---|
+| **Zarip Kanat** | Schedule screen, lesson details, add / edit lesson form, navigation, Room database for lessons, DataStore theme setting and Settings screen, schedule import / export (ML Kit scanner, PDF, JSON) |
+| **Bekzat Nurtaiuly** | Tasks screens, Alarm screens, Room storage for assignments and alarms, public holidays from a REST API (Retrofit), lesson alarm notifications with WorkManager |
 
-## Schedule (Zarip)
-- **Schedule tab** - day chips Mo-Su, lessons of the selected day sorted by time. Today is selected when the app opens.
-- **Lesson details** - type, day, time, room, group, note; edit and delete with a confirmation dialog.
-- **Add / edit lesson** - one form for both modes, quick time slots, validation (name required, HH:MM time, start before end).
-- Navigation routes `lesson/{lessonId}` and `lesson_edit?lessonId={lessonId}`.
-- **Saved on the device** - lessons are stored in a Room database (`LessonEntity`, `LessonDao`, `AppDatabase`) and stay after the app is restarted.
-- **Settings** - gear icon on the Schedule screen; the theme (Same as system / Light / Dark) is saved with DataStore.
+## Features
 
-## Tasks (assignments) (Bekzat)
-- **Tasks tab** - all assignments with a "done" checkbox, filters (All / Active / Done), sorted by the nearest deadline. Overdue assignments are shown in red.
-- **Add / edit assignment** - title, description, a related lesson and a deadline picked with a date picker. Assignments can be deleted.
-- **Lesson details** - shows the assignments of that lesson, and a new assignment can be added with the lesson already selected.
-- Navigation route `assignment_edit?assignmentId={id}&lessonId={id}` - both arguments are optional.
+### Schedule
+- Weekly timetable with day chips Mo–Su. Today is selected when the app opens, and lessons are sorted by time.
+- Lesson details: type, day, time, room, group and note, plus the assignments of this lesson.
+- One form to add and edit a lesson, with quick time slots and validation (name is required, time in HH:MM format, start before end).
+- Deleting a lesson asks for confirmation and also deletes its assignments and alarm.
 
-## Alarms (Bekzat)
-- **Alarm tab** - every lesson has its own alarm, grouped by day, with the ring time and an on/off switch.
-- **Next alarm** - a card at the top shows when the next alarm rings and how much time is left.
-- **Alarm settings** - how many minutes before the lesson the alarm rings, on/off.
-- When a lesson is deleted, its alarm and assignments are deleted too.
+### Tasks (assignments)
+- List of all assignments with a "done" checkbox and the filters All / Active / Done.
+- Sorted by the nearest deadline. Overdue assignments are shown in red.
+- Add and edit an assignment: title, description, related lesson and a deadline picked with a date picker.
+- An assignment can be added straight from a lesson, with the lesson already selected.
 
----
+### Alarms and notifications
+- Every lesson has its own alarm, grouped by day, with the ring time and an on/off switch.
+- A card at the top shows when the next alarm rings and how much time is left.
+- The alarm settings screen sets how many minutes before the lesson the alarm rings.
+- A real notification appears at the ring time, for example *"CSS 341 in 15 min – Room VR 22, starts at 15:30"*. Tapping it opens the app.
+- Alarms work even when the app is closed. They are scheduled with **WorkManager**, repeat every week and are updated as soon as a lesson or an alarm changes.
 
-## Week 13: Requirements 8 and 9 (done)
+### Public holidays (REST API)
+- A calendar icon on the Schedule screen opens the public holidays of Kazakhstan for the current year.
+- The data comes from the free [Nager.Date](https://nagerholidays.com) API.
+- The screen shows a progress indicator while loading, the list on success, an error message with a **Retry** button when there is no internet, and a message when the list is empty.
 
-### Requirement 9 - Room and DataStore
+### Schedule import and export (Settings → Import & export)
+- **Scan a screenshot or a PDF** of a university timetable. ML Kit reads the text on the device, and the found lessons are shown in a preview before they are added.
+- **Export / import** the whole schedule as a JSON file, for example to move it to another phone.
+- **Delete all lessons** with one button (after a confirmation).
 
-**Zarip**
-- [x] Room, KSP and DataStore dependencies
-- [x] `LessonEntity` (table `lessons`) and mappers `toLesson()` / `toEntity()`
-- [x] `LessonDao` with CRUD: `@Insert`, `@Query`, `@Update`, `@Delete`
-- [x] `AppDatabase` (`data/local/AppDatabase.kt`)
-- [x] `OnTimeApplication` creates the database and initialises repositories
-- [x] `LessonRepository` saves lessons in Room (same public functions, so other screens do not change)
-- [x] DataStore: theme setting (System / Light / Dark) in `SettingsRepository`
-- [x] Settings screen (gear icon on the Schedule screen) and theme applied in `MainActivity`
+### Settings
+- Theme: Same as system, Light or Dark. The choice is saved with DataStore and stays after the app is restarted.
 
-**Bekzat** (Zarip's Room code is already in `main` - you can start now)
-- [x] `AssignmentEntity` + `AssignmentDao`
-- [x] `LessonAlarmEntity` + `AlarmDao`
-- [x] Add both entities to `AppDatabase` (`entities = [...]`, raise `version` by 1) and add the DAO functions
-- [x] Initialise `AssignmentRepository` and `AlarmRepository` in `OnTimeApplication`, the same way as `LessonRepository.init(...)`
-- [x] Move both repositories to Room with the same pattern as `LessonRepository` (keep the public functions)
-- [x] Remove the sample assignments that point to lesson ids 1-3 (lessons now come from the database)
+## Screenshots
 
-### Requirement 8 - REST API with Retrofit (Bekzat, can start now)
-- API: Nager.Date public holidays (free, no key): `https://nagerholidays.com/api/v3/PublicHolidays/{year}/{countryCode}` (example: `https://nagerholidays.com/api/v3/PublicHolidays/2026/KZ` returns 14 holidays with `date`, `localName`, `name`)`
-- [x] `INTERNET` permission in `AndroidManifest.xml`
-- [x] Retrofit + JSON converter dependencies
-- [x] `HolidayDto` data class, `HolidayApi` Retrofit interface with a `suspend` function
-- [x] `HolidayRepository`
-- [x] `HolidaysViewModel` with `StateFlow` and UI states **Loading / Success / Error / Empty**
-- [x] `HolidaysScreen`: progress indicator, list, error message with a **Retry** button, empty message
-- [x] Navigation route and an entry point (for example an icon on the Schedule screen or a fourth tab)
+| Schedule | Lesson details | Tasks |
+|---|---|---|
+| <img src="docs/screenshots/schedule.png" alt="Schedule" width="220"> | <img src="docs/screenshots/lesson_details.png" alt="Lesson details" width="220"> | <img src="docs/screenshots/tasks.png" alt="Tasks" width="220"> |
 
-### Defense checklist
-- [ ] Successful API request, loading and error with Retry (turn off the internet on the emulator)
-- [ ] Room CRUD: add, open, edit, delete a lesson and an assignment
-- [ ] Close and reopen the app: data and theme are still there
-- [ ] Each of us explains our own code and shows our commits
+| Alarms | Holidays | Import & export |
+|---|---|---|
+| <img src="docs/screenshots/alarms.png" alt="Alarms" width="220"> | <img src="docs/screenshots/holidays.png" alt="Holidays" width="220"> | <img src="docs/screenshots/import_export.png" alt="Import & export" width="220"> |
 
----
+| Settings |
+|---|
+| <img src="docs/screenshots/settings.png" alt="Settings" width="220"> |
 
-## Week 14: Requirements 10 and 11 (in progress)
+## Architecture
 
-### Requirement 10 - Advanced Android features
+The app follows **MVVM**. The UI only shows state, ViewModels hold the UI logic, and repositories are the single place that talks to the database, the network, files and WorkManager.
 
-**Zarip - Option C: File import / export**
-- [x] ML Kit Text Recognition dependency
-- [x] `ScheduleParser`: turns the words of a timetable screenshot into lessons (days by columns, time by rows, type from the group letter N / P / L, hours in a row merged into one lesson)
-- [x] `TextScanner`: reads the words of a picture or a PDF page (`PdfRenderer`) with ML Kit (on the device, no internet)
-- [x] `ScheduleFileRepository`: export and import of the schedule as a JSON file (Gson, Storage Access Framework)
-- [x] `ScheduleImportViewModel` with states Idle / Working / Preview / Message / Error
-- [x] `ScheduleImportScreen`: Scan a screenshot or a PDF, Import JSON, Export JSON, Delete all lessons, preview of found lessons before they are added
-- [x] Route and an entry in Settings
+```
+Compose screen  ──events──▶  ViewModel  ──▶  Repository  ──▶  Room / Retrofit / DataStore / files
+      ▲                          │
+      └──── StateFlow (UI state) ┘
+```
 
-**Bekzat - Option A: WorkManager**
-- [ ] WorkManager dependency (`androidx.work:work-runtime-ktx`)
-- [ ] Notification channel and the `POST_NOTIFICATIONS` permission (Android 13+)
-- [ ] `AlarmWorker` (`CoroutineWorker`) shows a notification, for example "CSS 341 in 10 min, room VR 22"
-- [ ] `AlarmScheduler`: one unique work per lesson with a delay from `minutesUntilRing(...)`, scheduled again for next week after it rings
-- [ ] Schedule or cancel the work when an alarm is saved, turned on/off, or its lesson is edited or deleted
-- [ ] Schedule all enabled alarms again when the app starts
+- **Model**: `data/model` (`Lesson`, `Assignment`, `LessonAlarm`, `ThemeMode`).
+- **Data**: `data/local` (Room entities, DAOs, `AppDatabase`), `data/remote` (Retrofit API and DTO), `data/file` and `data/scan` (JSON files and ML Kit scanner), `data/repository` (repositories).
+- **ViewModel**: one ViewModel per screen. It exposes a `StateFlow` that the screen collects, so the UI updates by itself when the data changes.
+- **View**: Jetpack Compose screens in `ui/...` and reusable components in `ui/components` (`AppTopBar`, `LessonItem`, `AssignmentItem`, `AlarmItem`, `DaySelector`).
+- **Background work**: `alarm/` (`AlarmScheduler`, `AlarmWorker`, `AlarmNotifications`).
 
-### Requirement 11 - Final integration and defense (together)
-- [ ] Final check: navigation, API, Room, DataStore, scanner, JSON and alarms work without crashes
-- [ ] README: description, features, technologies, screenshots, contributions of each member
-- [ ] Defense: show the app, the advanced features and the commit history
+### Navigation
+Navigation Compose with a bottom bar (Schedule, Tasks, Alarm) and these routes:
 
----
+| Route | Screen |
+|---|---|
+| `lesson/{lessonId}` | Lesson details |
+| `lesson_edit?lessonId={lessonId}` | Add / edit lesson |
+| `assignment_edit?assignmentId={id}&lessonId={id}` | Add / edit assignment |
+| `alarm/{lessonId}` | Alarm settings of a lesson |
+| `holidays`, `settings`, `schedule_import` | Holidays, Settings, Import & export |
 
-## Tech stack
-- Kotlin, Jetpack Compose, Material 3
-- MVVM, ViewModel, StateFlow, Kotlin Coroutines
+Every inner screen has a back button in the top bar.
+
+### Local storage
+- **Room** database `ontime_database` with three tables: `lessons`, `assignments` and `alarms`. Each table has a DAO with create, read, update and delete queries. The repositories observe the tables as `Flow`, so every screen sees changes right away.
+- **DataStore** keeps the theme preference.
+
+## Technologies
+- Kotlin, Coroutines, Flow / StateFlow
+- Jetpack Compose, Material 3
+- MVVM, ViewModel
 - Navigation Compose
-- Room, DataStore (Week 13)
-- Retrofit (Week 13)
-- ML Kit Text Recognition, Gson, Storage Access Framework (Week 14)
-- WorkManager, notifications (Week 14)
+- Room (with KSP)
+- DataStore Preferences
+- Retrofit + Gson converter
+- WorkManager, notifications
+- ML Kit Text Recognition, `PdfRenderer`, Storage Access Framework, Gson
+- JUnit unit tests
+
+## How to run
+1. Clone the repository: `git clone https://github.com/Zench1k-code/OnTime.git`
+2. Open the project in Android Studio and let Gradle sync.
+3. Run the `app` configuration on an emulator or a phone with Android 7.0 (API 24) or newer.
+4. On Android 13+ allow notifications when the app asks, so lesson alarms can be shown.

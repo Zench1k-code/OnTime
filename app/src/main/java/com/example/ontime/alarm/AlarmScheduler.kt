@@ -28,6 +28,9 @@ object AlarmScheduler {
 
     private lateinit var workManager: WorkManager
 
+    // Lessons seen in the last sync, to find the ones that were deleted since then
+    private var knownLessonIds = emptySet<Int>()
+
     fun init(context: Context) {
         workManager = WorkManager.getInstance(context)
     }
@@ -70,5 +73,8 @@ object AlarmScheduler {
             val alarm = alarms[lesson.id] ?: LessonAlarm(lesson.id)
             if (alarm.isEnabled) schedule(lesson, alarm) else cancel(lesson.id)
         }
+        val currentIds = lessons.map { it.id }.toSet()
+        (knownLessonIds - currentIds).forEach { cancel(it) }
+        knownLessonIds = currentIds
     }
 }
